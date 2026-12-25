@@ -1209,6 +1209,7 @@ public abstract class TileEntityDrawers extends BaseTileEntity
                 int capacity = forced ? Integer.MAX_VALUE : drawer.getMaxCapacity(insertExample);
                 int remaining = capacity - drawer.getStoredItemCount();
                 int toInsert = Math.min(remaining, stack.getStackSize());
+                if (toInsert <= 0) return isVoid() ? 0 : stack.getStackSize();
 
                 if (isVoid()) {
                     if (!simulated) {
