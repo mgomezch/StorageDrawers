@@ -20,7 +20,7 @@ import com.jaquadro.minecraft.storagedrawers.api.storage.IDrawer;
 import com.jaquadro.minecraft.storagedrawers.api.storage.attribute.LockAttribute;
 import com.jaquadro.minecraft.storagedrawers.config.CompTierRegistry;
 import com.jaquadro.minecraft.storagedrawers.config.ConfigManager;
-import com.jaquadro.minecraft.storagedrawers.network.CountUpdateMessage;
+import com.jaquadro.minecraft.storagedrawers.network.CountUpdateBatcher;
 import com.jaquadro.minecraft.storagedrawers.storage.BaseDrawerData;
 import com.jaquadro.minecraft.storagedrawers.storage.CompDrawerData;
 import com.jaquadro.minecraft.storagedrawers.storage.DrawerData;
@@ -28,8 +28,6 @@ import com.jaquadro.minecraft.storagedrawers.storage.ICentralInventory;
 import com.jaquadro.minecraft.storagedrawers.util.ItemStackConversion;
 
 import cpw.mods.fml.common.FMLLog;
-import cpw.mods.fml.common.network.NetworkRegistry;
-import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.registry.GameData;
 import cpw.mods.fml.common.registry.GameRegistry;
 
@@ -122,6 +120,7 @@ public class TileEntityDrawersComp extends TileEntityDrawers {
 
         if (worldObj != null && !worldObj.isRemote) {
             // TileEntityDrawersComp.this.markDirty();
+            CountUpdateBatcher.clear(worldObj, xCoord, yCoord, zCoord, 0);
             worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
         }
     }
@@ -516,6 +515,7 @@ public class TileEntityDrawersComp extends TileEntityDrawers {
 
                 if (worldObj != null && !worldObj.isRemote) {
                     // TileEntityDrawersComp.this.markDirty();
+                    CountUpdateBatcher.clear(worldObj, xCoord, yCoord, zCoord, 0);
                     worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
                 }
 
@@ -524,7 +524,10 @@ public class TileEntityDrawersComp extends TileEntityDrawers {
                 // setStoredItemCount(slot, 0);
                 pooledCount = 0;
                 clear();
-                if (worldObj != null && !worldObj.isRemote) worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+                if (worldObj != null && !worldObj.isRemote) {
+                    CountUpdateBatcher.clear(worldObj, xCoord, yCoord, zCoord, 0);
+                    worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+                }
             }
 
             return getDrawer(slot);
@@ -558,6 +561,7 @@ public class TileEntityDrawersComp extends TileEntityDrawers {
                     clear();
                     if (worldObj != null && !worldObj.isRemote) {
                         // TileEntityDrawersComp.this.markDirty();
+                        CountUpdateBatcher.clear(worldObj, xCoord, yCoord, zCoord, 0);
                         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
                     }
                 }
@@ -713,22 +717,15 @@ public class TileEntityDrawersComp extends TileEntityDrawers {
         }
 
         public void markAmountDirty() {
-            if (getWorldObj().isRemote) return;
+            if (getWorldObj() == null || getWorldObj().isRemote) return;
 
-            IMessage message = new CountUpdateMessage(xCoord, yCoord, zCoord, 0, pooledCount);
-            NetworkRegistry.TargetPoint targetPoint = new NetworkRegistry.TargetPoint(
-                    getWorldObj().provider.dimensionId,
-                    xCoord,
-                    yCoord,
-                    zCoord,
-                    500);
-
-            StorageDrawers.network.sendToAllAround(message, targetPoint);
+            CountUpdateBatcher.enqueue(getWorldObj(), xCoord, yCoord, zCoord, 0, pooledCount);
         }
 
         public void markDirty(int slot) {
-            if (getWorldObj().isRemote) return;
+            if (getWorldObj() == null || getWorldObj().isRemote) return;
 
+            CountUpdateBatcher.clear(getWorldObj(), xCoord, yCoord, zCoord, 0);
             getWorldObj().markBlockForUpdate(xCoord, yCoord, zCoord);
         }
     }
